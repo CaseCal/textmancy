@@ -59,6 +59,26 @@ def test_paragraph_segmentor_multiple_paragraphs():
     assert segmentor.segment(text) == expected_output
 
 
+def test_paragraph_segmentor_newline_default():
+    text = "  First line\nSecond line\n\nLast line\n"
+    expected = ["  First line", "Second line", "Last line"]
+    assert ParagraphSegmentor().segment(text) == expected
+    assert ParagraphSegmentor(mode="newline").segment(text) == expected
+
+
+def test_paragraph_segmentor_blank_line():
+    text = "\n  First line  \r\n  wrapped here.\r\n \t\r\n\nLast paragraph."
+    segmentor = ParagraphSegmentor(mode="blank_line")
+    assert segmentor.segment(text) == ["First line wrapped here.", "Last paragraph."]
+    assert segmentor.segment("\n \t\n") == []
+
+
+@pytest.mark.parametrize("segmentor", [ParagraphSegmentor, PageSegmentor])
+def test_invalid_paragraph_mode(segmentor):
+    with pytest.raises(ValueError, match="mode"):
+        segmentor(mode="unknown")
+
+
 def test_page_segmentor_empty_text():
     segmentor = PageSegmentor()
     text = ""
@@ -84,3 +104,9 @@ def test_page_segmentor_multiple_pages():
         "This is the third para.\nThis is the fourth para.",
     ]
     assert segmentor.segment(text) == expected_output
+
+
+def test_page_segmentor_blank_line():
+    text = "One\nwrapped.\n\nTwo.\n\nThree\nwrapped.\n"
+    segmentor = PageSegmentor(paragraphs_per_page=2, mode="blank_line")
+    assert segmentor.segment(text) == ["One wrapped.\nTwo.", "Three wrapped."]

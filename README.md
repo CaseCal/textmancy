@@ -28,6 +28,10 @@ for page in pages:
     print([characters[i].name for i in annotator.annotate(page)])
 ```
 
+By default, each nonempty line counts as a paragraph. For hard-wrapped books, use
+`PageSegmentor(mode="blank_line")` or `ParagraphSegmentor(mode="blank_line")`.
+These join wrapped lines with a space and start a new paragraph after a blank line.
+
 ### Jev annotation
 
 `JevAnnotator` uses TypeSafe's [Jev](https://typesafe.ai/) classifier instead of an LLM. It asks one

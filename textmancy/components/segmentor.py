@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from itertools import groupby
 from typing import Optional
 
 
@@ -57,30 +58,45 @@ class Segmentor(ABC):
 
 class ParagraphSegmentor(Segmentor):
     """
-    A class that segments text into paragraphs.
+    Treat each nonempty line as a paragraph by default. For hard-wrapped text,
+    mode="blank_line" joins consecutive nonblank lines with a space.
     """
 
-    def _segment(self, text: str) -> list:
-        """
-        Segments the given text into paragraphs.
-        """
-        return [p for p in text.split("\n") if p]
+    def __init__(
+        self,
+        max_length: Optional[int] = None,
+        handle_length: str = "split",
+        *,
+        mode: str = "newline",
+    ) -> None:
+        super().__init__(max_length, handle_length)
+        if mode not in ("newline", "blank_line"):
+            raise ValueError("mode must be 'newline' or 'blank_line'")
+        self._mode = mode
+
+    def _segment(self, text: str) -> list[str]:
+        if self._mode == "newline":
+            return [p for p in text.split("\n") if p]
+
+        lines = (line.strip() for line in text.splitlines())
+        return [" ".join(group) for nonblank, group in groupby(lines, bool) if nonblank]
 
 
 class PageSegmentor(Segmentor):
     """
-    A class that segments text into pages. Each page contains 10 paragraphs.
+    Group paragraphs into pages of 10 by default. The mode is passed to ParagraphSegmentor.
     """
 
-    def __init__(self, paragraphs_per_page: int = 10, **kwargs) -> None:
+    def __init__(self, paragraphs_per_page: int = 10, *, mode: str = "newline", **kwargs) -> None:
         super().__init__(**kwargs)
         self._paragraphs_per_page = paragraphs_per_page
+        self._paragraph_segmentor = ParagraphSegmentor(mode=mode)
 
-    def _segment(self, text: str) -> list:
+    def _segment(self, text: str) -> list[str]:
         """
         Segments the given text into pages.
         """
-        paragraphs = [p for p in text.split("\n") if p]
+        paragraphs = self._paragraph_segmentor.segment(text)
         return [
             "\n".join(paragraphs[i : i + self._paragraphs_per_page])
             for i in range(0, len(paragraphs), self._paragraphs_per_page)
